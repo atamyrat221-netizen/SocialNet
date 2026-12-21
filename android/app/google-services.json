@@ -1,0 +1,32 @@
+{
+  "project_info": {
+    "project_number": "000000000000",
+    "project_id": "socialnet-placeholder",
+    "firebase_url": "https://socialnet-placeholder-default-rtdb.firebaseio.com",
+    "storage_bucket": "socialnet-placeholder.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:000000000000:android:0000000000000000000000",
+        "android_client_info": {
+          "package_name": "com.socialnet.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyPLACEHOLDER0000000000000000000000000"
+        }
+      ],
+      "services": [
+        {
+          "appinvite_service": {
+            "other_platform_oauth_client": []
+          }
+        }
+      ]
+    }
+  ],
+  "configuration_version": "1"
+}

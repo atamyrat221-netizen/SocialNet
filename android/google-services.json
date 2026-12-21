@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "489990135355",
+    "project_id": "socialnet-c7558",
+    "storage_bucket": "socialnet-c7558.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:489990135355:android:4b23c35338f21773a3061e",
+        "android_client_info": {
+          "package_name": "com.socialnet.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCpSaO1rgsTB3ootr6FtydApDX6dydBhhs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
