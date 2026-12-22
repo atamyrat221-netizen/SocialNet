@@ -18,10 +18,17 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Платформа Android 35
         run: |
-          yes|sdkmanager --licenses || true 
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "SDK_DIR=$SDK_DIR"
+          export PATH="$SDK_DIR/cmdline-tools/latest/bin:$SDK_DIR/tools/bin:$PATH"
+          which sdkmanager
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          yes | sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
