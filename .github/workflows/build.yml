@@ -4,10 +4,14 @@ on:
   workflow_dispatch:
   push:
     branches: [ main, master ]
+    paths-ignore:
+      - 'apk/**'
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Получить исходники
         uses: actions/checkout@v4
@@ -54,3 +58,13 @@ jobs:
           name: SocialNet-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Постоянная ссылка на APK в репозитории
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk apk/SocialNet.apk
+          git add -f apk/SocialNet.apk
+          git commit -m "APK SocialNet" || echo "APK не изменился"
+          git push
