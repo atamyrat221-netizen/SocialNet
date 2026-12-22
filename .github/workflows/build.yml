@@ -12,6 +12,12 @@ jobs:
       - name: Получить исходники
         uses: actions/checkout@v4
 
+      - name: Подложить google-services.json в app
+        run: |
+          if [ -f android/google-services.json ]; then
+            cp android/google-services.json android/app/google-services.json
+          fi
+
       - name: Java 17
         uses: actions/setup-java@v4
         with:
