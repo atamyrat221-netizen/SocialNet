@@ -19,13 +19,17 @@ jobs:
           java-version: '17'
 
       - name: Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
 
       - name: Платформа Android 35
         run: |
           SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           echo "SDK_DIR=$SDK_DIR"
-          export PATH="$SDK_DIR/cmdline-tools/latest/bin:$SDK_DIR/tools/bin:$PATH"
+          for d in "$SDK_DIR"/cmdline-tools/*/bin; do
+            if [ -d "$d" ]; then export PATH="$d:$PATH"; fi
+          done
           which sdkmanager
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
           yes | sdkmanager "platforms;android-35" "build-tools;35.0.0"
