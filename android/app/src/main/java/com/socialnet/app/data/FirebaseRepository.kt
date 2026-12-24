@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.tasks.await
@@ -253,7 +254,7 @@ class FirebaseRepository {
         val data = mapOf<String, Any>(
             "id" to key,
             "authorId" to me.uid,
-            "authorName" to profile?.name ?: me.email.orEmpty(),
+            "authorName" to (profile?.name ?: me.email.orEmpty()),
             "text" to text.trim(),
             "createdAt" to System.currentTimeMillis()
         )
@@ -294,7 +295,7 @@ class FirebaseRepository {
         val data = mapOf<String, Any>(
             "id" to key,
             "authorId" to me.uid,
-            "authorName" to myProfile()?.name ?: me.email.orEmpty(),
+            "authorName" to (myProfile()?.name ?: me.email.orEmpty()),
             "text" to text.trim(),
             "createdAt" to System.currentTimeMillis()
         )
