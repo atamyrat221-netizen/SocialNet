@@ -1,7 +1,5 @@
 package com.socialnet.app.ui
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -35,9 +33,6 @@ fun SettingsScreen(vm: SocialViewModel, padding: PaddingValues) {
     val me = state.me
     var showEdit by remember { mutableStateOf(false) }
     var showPassword by remember { mutableStateOf(false) }
-    val pickAvatar = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) vm.uploadAvatar(uri)
-    }
 
     Column(
         modifier = Modifier
@@ -66,11 +61,6 @@ fun SettingsScreen(vm: SocialViewModel, padding: PaddingValues) {
                 Button(onClick = { showEdit = true }, modifier = Modifier.fillMaxWidth()) {
                     Text("Изменить имя и описание")
                 }
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = { pickAvatar.launch("image/*") },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Загрузить новый аватар") }
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = { showPassword = true },

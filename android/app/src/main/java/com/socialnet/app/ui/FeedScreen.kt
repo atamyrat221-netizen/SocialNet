@@ -1,34 +1,30 @@
 package com.socialnet.app.ui
 
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Comment
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -45,31 +41,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import com.socialnet.app.data.Post
 
 @Composable
 fun FeedScreen(vm: SocialViewModel, padding: PaddingValues) {
     val state by vm.uiState.collectAsState()
+    val busy by vm.busy.collectAsState()
     val meId = state.me?.uid.orEmpty()
     val avatars = state.users.associate { it.uid to it.avatarUrl }
 
     var showCreate by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
-    var imageUri by remember { mutableStateOf<Uri?>(null) }
-    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        imageUri = uri
-    }
 
-    Box(Modifier.fillMaxWidth().padding(padding)) {
+    Box(Modifier.fillMaxSize().padding(padding)) {
         if (state.posts.isEmpty()) {
             EmptyHint(
                 text = "В ленте пока пусто. Добавь друга или напиши первый пост!",
-                modifier = Modifier.matchParentSize()
+                modifier = Modifier.fillMaxSize()
             )
         } else {
             LazyColumn(
@@ -92,46 +82,43 @@ fun FeedScreen(vm: SocialViewModel, padding: PaddingValues) {
 
     if (showCreate) {
         AlertDialog(
-            onDismissRequest = { showCreate = false },
+            onDismissRequest = { if (!busy) showCreate = false },
             title = { Text("Новый пост") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedTextField(
-                        value = draft,
-                        onValueChange = { draft = it },
-                        label = { Text("О чём думаете?") },
-                        maxLines = 6,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { pickImage.launch("image/*") }) {
-                            Icon(Icons.Default.Image, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(if (imageUri == null) "Прикрепить фото" else "Заменить фото")
-                        }
-                        if (imageUri != null) {
-                            Text(
-                                text = "Фото выбрано",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                }
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    label = { Text("О чём думаете?") },
+                    maxLines = 6,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth()
+                )
             },
             confirmButton = {
                 Button(
-                    enabled = draft.isNotBlank() || imageUri != null,
+                    enabled = draft.isNotBlank() && !busy,
                     onClick = {
-                        vm.createPost(draft, imageUri)
-                        draft = ""
-                        imageUri = null
-                        showCreate = false
+                        vm.createPost(draft) { ok ->
+                            if (ok) {
+                                draft = ""
+                                showCreate = false
+                            }
+                        }
                     }
-                ) { Text("Опубликовать") }
+                ) {
+                    if (busy) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                    } else {
+                        Text("Опубликовать")
+                    }
+                }
             },
             dismissButton = {
-                TextButton(onClick = { showCreate = false }) { Text("Отмена") }
+                TextButton(enabled = !busy, onClick = { showCreate = false }) { Text("Отмена") }
             }
         )
     }
@@ -178,19 +165,6 @@ fun PostCard(
                 Spacer(Modifier.size(12.dp))
                 Text(post.text, style = MaterialTheme.typography.bodyLarge)
             }
-            if (post.imageUrl.isNotBlank()) {
-                Spacer(Modifier.size(12.dp))
-                AsyncImage(
-                    model = post.imageUrl,
-                    contentDescription = "Фото из поста",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 320.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                )
-            }
-
             Spacer(Modifier.size(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = { vm.toggleLike(post.id) }) {

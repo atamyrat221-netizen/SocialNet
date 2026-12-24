@@ -13,8 +13,8 @@ android {
         applicationId = "com.socialnet.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 3
+        versionName = "2.0"
     }
 
     buildFeatures {
@@ -58,7 +58,6 @@ dependencies {
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-database")
-    implementation("com.google.firebase:firebase-storage")
 
     implementation("io.coil-kt:coil-compose:2.6.0")
 }

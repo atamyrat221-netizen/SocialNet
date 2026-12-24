@@ -7,11 +7,14 @@ import com.socialnet.app.data.FirebaseRepository
 import com.socialnet.app.data.FriendRequest
 import com.socialnet.app.data.Post
 import com.socialnet.app.data.UserProfile
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -36,6 +39,15 @@ class SocialViewModel(
     private val _events = MutableSharedFlow<String>(extraBufferCapacity = 16)
     val events: SharedFlow<String> = _events.asSharedFlow()
 
+    private val _busy = MutableStateFlow(false)
+    val busy: StateFlow<Boolean> = _busy.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            repo.errors.collect { _events.emit(it) }
+        }
+    }
+
     val uiState: StateFlow<SocialUiState> = repo.authUser.flatMapLatest { user ->
         if (user == null) {
             flowOf(SocialUiState())
@@ -59,13 +71,29 @@ class SocialViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SocialUiState())
 
-    /** Запускает операцию и показывает ошибку в виде всплывающего сообщения. */
-    fun run(block: suspend () -> Unit) = viewModelScope.launch {
-        try {
+    /** Запускает операцию и показывает понятную ошибку, если что-то пошло не так. */
+    fun run(block: suspend () -> Unit, onResult: (Boolean) -> Unit = {}): Job = viewModelScope.launch {
+        _busy.value = true
+        val ok = try {
             block()
+            true
         } catch (e: Exception) {
-            _events.tryEmit(e.localizedMessage ?: "Неизвестная ошибка")
+            val raw = e.localizedMessage ?: e.javaClass.simpleName
+            val hint = when {
+                raw.contains("PERMISSION_DENIED", ignoreCase = true) ||
+                    raw.contains("permission denied", ignoreCase = true) ->
+                    "Нет доступа. Проверь правила базы в Firebase"
+                raw.contains("network", ignoreCase = true) ||
+                    raw.contains("unavailable", ignoreCase = true) ->
+                    "Нет связи с интернетом, попробуй ещё раз"
+                else -> raw
+            }
+            _events.tryEmit("Ошибка: $hint")
+            false
+        } finally {
+            _busy.value = false
         }
+        onResult(ok)
     }
 
     fun message(text: String) {
@@ -92,12 +120,6 @@ class SocialViewModel(
         _events.tryEmit("Профиль обновлён")
     }
 
-    fun uploadAvatar(uri: android.net.Uri) = run {
-        val url = repo.uploadImage(uri, "avatars")
-        repo.updateAvatar(url)
-        _events.tryEmit("Аватар обновлён")
-    }
-
     fun changePassword(current: String, newPassword: String) = run {
         repo.changePassword(current, newPassword)
         _events.tryEmit("Пароль изменён")
@@ -111,10 +133,16 @@ class SocialViewModel(
     fun removeFriend(uid: String) = run { repo.removeFriend(uid) }
 
     // Лента
-    fun createPost(text: String, imageUri: android.net.Uri?) = run {
-        repo.createPost(text, imageUri)
-        _events.tryEmit("Пост опубликован")
-    }
+    fun createPost(
+        text: String,
+        onDone: (Boolean) -> Unit = {}
+    ): Job = run(
+        block = {
+            repo.createPost(text)
+            _events.tryEmit("Пост опубликован")
+        },
+        onResult = onDone
+    )
 
     fun deletePost(id: String) = run { repo.deletePost(id) }
     fun toggleLike(id: String) = run { repo.toggleLike(id) }

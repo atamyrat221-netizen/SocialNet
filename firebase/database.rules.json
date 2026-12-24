@@ -1,26 +1,28 @@
 {
   "rules": {
     "users": {
+      ".read": "auth != null",
       "$uid": {
-        ".read": "auth != null",
         ".write": "auth != null && auth.uid === $uid",
         ".validate": "newData.hasChildren(['name', 'email', 'searchName'])"
       }
     },
     "posts": {
       ".read": "auth != null",
+      ".indexOn": ["createdAt"],
       "$postId": {
         ".write": "auth != null && (!data.exists() || data.child('authorId').val() === auth.uid)",
-        ".validate": "newData.hasChildren(['authorId', 'authorName', 'text', 'createdAt'])",
+        ".validate": "!data.exists() || newData.hasChildren(['authorId', 'authorName', 'createdAt'])",
         "likes": {
           "$uid": {
-            ".write": "auth != null && auth.uid === $uid"
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.isBoolean()"
           }
         },
         "comments": {
           "$commentId": {
             ".write": "auth != null && (!data.exists() || data.child('authorId').val() === auth.uid)",
-            ".validate": "newData.hasChildren(['authorId', 'authorName', 'text', 'createdAt'])"
+            ".validate": "!data.exists() || newData.hasChildren(['authorId', 'authorName', 'text', 'createdAt'])"
           }
         }
       }

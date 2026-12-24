@@ -1,6 +1,5 @@
 package com.socialnet.app.data
 
-import android.net.Uri
 import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
@@ -12,10 +11,11 @@ import com.google.firebase.database.MutableData
 import com.google.firebase.database.Query
 import com.google.firebase.database.Transaction
 import com.google.firebase.database.ValueEventListener
-import com.google.firebase.storage.FirebaseStorage
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -24,17 +24,19 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /**
- * Единая точка работы с Firebase: авторизация, Realtime Database и Storage.
+ * Единая точка работы с Firebase: авторизация и Realtime Database (только текст, без фото).
  * Все операции приостанавливающие (suspend), чтобы UI не блокировался.
  */
 class FirebaseRepository {
 
     private val auth = FirebaseAuth.getInstance()
     private val db: DatabaseReference = FirebaseDatabase.getInstance().reference
-    private val storage = FirebaseStorage.getInstance().reference
 
     private val _authUser = MutableStateFlow<FirebaseUser?>(auth.currentUser)
     val authUser: StateFlow<FirebaseUser?> = _authUser
+
+    private val _errors = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val errors: SharedFlow<String> = _errors.asSharedFlow()
 
     init {
         auth.addAuthStateListener { _authUser.value = it.currentUser }
@@ -51,7 +53,8 @@ class FirebaseRepository {
             }
 
             override fun onCancelled(error: DatabaseError) {
-                close(error.toException())
+                // Не обрываем поток: иначе combine в ViewModel перестанет обновлять весь экран.
+                _errors.tryEmit("Ошибка базы: ${error.message}")
             }
         }
         ref.addValueEventListener(listener)
@@ -187,18 +190,6 @@ class FirebaseRepository {
         ).await()
     }
 
-    suspend fun updateAvatar(url: String) {
-        val uid = auth.currentUser?.uid ?: error("Не выполнен вход")
-        db.child("users").child(uid).child("avatarUrl").setValue(url).await()
-    }
-
-    suspend fun uploadImage(uri: Uri, folder: String): String {
-        val uid = auth.currentUser?.uid ?: error("Не выполнен вход")
-        val ref = storage.child("$folder/$uid/${System.currentTimeMillis()}.jpg")
-        ref.putFile(uri).await()
-        return ref.downloadUrl.await().toString()
-    }
-
     // ------------------------------------------------------------------
     // Друзья
     // ------------------------------------------------------------------
@@ -208,7 +199,9 @@ class FirebaseRepository {
         if (me.uid == toUid) return
         val name = myProfile()?.name ?: me.email.orEmpty()
         val updates = mapOf<String, Any>(
-            "friendRequests/$toUid/${me.uid}" to FriendRequest(me.uid, name, System.currentTimeMillis()),
+            "friendRequests/$toUid/${me.uid}/fromUid" to me.uid,
+            "friendRequests/$toUid/${me.uid}/fromName" to name,
+            "friendRequests/$toUid/${me.uid}/createdAt" to System.currentTimeMillis(),
             "outgoingRequests/${me.uid}/$toUid" to true
         )
         db.updateChildren(updates).await()
@@ -253,21 +246,18 @@ class FirebaseRepository {
     // Посты, лайки, комментарии
     // ------------------------------------------------------------------
 
-    suspend fun createPost(text: String, imageUri: Uri?) {
+    suspend fun createPost(text: String) {
         val me = auth.currentUser ?: error("Не выполнен вход")
         val key = db.child("posts").push().key ?: error("Не удалось создать пост")
         val profile = myProfile()
-        val imageUrl = if (imageUri != null) uploadImage(imageUri, "posts") else ""
-        val post = Post(
-            id = key,
-            authorId = me.uid,
-            authorName = profile?.name ?: me.email.orEmpty(),
-            authorAvatar = profile?.avatarUrl.orEmpty(),
-            text = text.trim(),
-            imageUrl = imageUrl,
-            createdAt = System.currentTimeMillis()
+        val data = mapOf<String, Any>(
+            "id" to key,
+            "authorId" to me.uid,
+            "authorName" to profile?.name ?: me.email.orEmpty(),
+            "text" to text.trim(),
+            "createdAt" to System.currentTimeMillis()
         )
-        db.child("posts").child(key).setValue(post).await()
+        db.child("posts").child(key).setValue(data).await()
     }
 
     suspend fun deletePost(postId: String) {
@@ -285,7 +275,7 @@ class FirebaseRepository {
             node.runTransaction(object : Transaction.Handler {
                 override fun doTransaction(current: MutableData): Transaction.Result {
                     val liked = current.getValue(Boolean::class.java) == true
-                    current.value = !liked
+                    current.value = if (liked) null else true
                     return Transaction.success(current)
                 }
 
@@ -301,14 +291,14 @@ class FirebaseRepository {
         val me = auth.currentUser ?: error("Не выполнен вход")
         val key = db.child("posts").child(postId).child("comments").push().key
             ?: error("Не удалось добавить комментарий")
-        val comment = Comment(
-            id = key,
-            authorId = me.uid,
-            authorName = myProfile()?.name ?: me.email.orEmpty(),
-            text = text.trim(),
-            createdAt = System.currentTimeMillis()
+        val data = mapOf<String, Any>(
+            "id" to key,
+            "authorId" to me.uid,
+            "authorName" to myProfile()?.name ?: me.email.orEmpty(),
+            "text" to text.trim(),
+            "createdAt" to System.currentTimeMillis()
         )
-        db.child("posts").child(postId).child("comments").child(key).setValue(comment).await()
+        db.child("posts").child(postId).child("comments").child(key).setValue(data).await()
     }
 
     suspend fun deleteComment(postId: String, commentId: String) {

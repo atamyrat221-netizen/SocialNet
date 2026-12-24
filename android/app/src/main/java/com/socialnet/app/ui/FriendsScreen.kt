@@ -33,10 +33,12 @@ fun FriendsScreen(vm: SocialViewModel, padding: PaddingValues) {
     val myUid = state.me?.uid.orEmpty()
     var query by rememberSaveable { mutableStateOf("") }
 
+    val q = query.trim()
     val people = state.users.filter { user ->
         user.uid != myUid &&
-            (user.name.contains(query, ignoreCase = true) ||
-                user.email.contains(query, ignoreCase = true))
+            (user.name.contains(q, ignoreCase = true) ||
+                user.email.contains(q, ignoreCase = true) ||
+                user.searchName.contains(q, ignoreCase = true))
     }
     val incoming = state.incoming.values.sortedByDescending { it.createdAt }
 

@@ -1,18 +1,15 @@
 package com.socialnet.app
 
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.socialnet.app.ui.AuthScreen
 import com.socialnet.app.ui.MainScreen
@@ -27,17 +24,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             SocialTheme {
-                val snackbar = remember { SnackbarHostState() }
                 LaunchedEffect(Unit) {
-                    vm.events.collect { snackbar.showSnackbar(it) }
+                    vm.events.collect { message ->
+                        Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
+                    }
                 }
                 Box(Modifier.fillMaxSize()) {
                     val user by vm.authUser.collectAsState()
                     if (user == null) AuthScreen(vm) else MainScreen(vm)
-                    SnackbarHost(
-                        hostState = snackbar,
-                        modifier = Modifier.align(Alignment.BottomCenter)
-                    )
                 }
             }
         }
