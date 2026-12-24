@@ -72,7 +72,7 @@ class SocialViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SocialUiState())
 
     /** Запускает операцию и показывает понятную ошибку, если что-то пошло не так. */
-    fun run(block: suspend () -> Unit, onResult: (Boolean) -> Unit = {}): Job = viewModelScope.launch {
+    fun launchAction(block: suspend () -> Unit, onResult: (Boolean) -> Unit = {}): Job = viewModelScope.launch {
         _busy.value = true
         val ok = try {
             block()
@@ -102,12 +102,12 @@ class SocialViewModel(
 
     // Авторизация
     fun signUp(name: String, email: String, password: String) =
-        run { repo.signUp(name, email, password) }
+        launchAction { repo.signUp(name, email, password) }
 
     fun signIn(email: String, password: String) =
-        run { repo.signIn(email, password) }
+        launchAction { repo.signIn(email, password) }
 
-    fun resetPassword(email: String) = run {
+    fun resetPassword(email: String) = launchAction {
         repo.resetPassword(email)
         _events.tryEmit("Письмо для сброса пароля отправлено")
     }
@@ -115,28 +115,28 @@ class SocialViewModel(
     fun signOut() = repo.signOut()
 
     // Профиль
-    fun updateProfile(name: String, bio: String) = run {
+    fun updateProfile(name: String, bio: String) = launchAction {
         repo.updateProfile(name, bio)
         _events.tryEmit("Профиль обновлён")
     }
 
-    fun changePassword(current: String, newPassword: String) = run {
+    fun changePassword(current: String, newPassword: String) = launchAction {
         repo.changePassword(current, newPassword)
         _events.tryEmit("Пароль изменён")
     }
 
     // Друзья
-    fun sendFriendRequest(uid: String) = run { repo.sendFriendRequest(uid) }
-    fun acceptFriend(uid: String) = run { repo.acceptFriend(uid) }
-    fun declineFriend(uid: String) = run { repo.declineFriend(uid) }
-    fun cancelRequest(uid: String) = run { repo.cancelRequest(uid) }
-    fun removeFriend(uid: String) = run { repo.removeFriend(uid) }
+    fun sendFriendRequest(uid: String) = launchAction { repo.sendFriendRequest(uid) }
+    fun acceptFriend(uid: String) = launchAction { repo.acceptFriend(uid) }
+    fun declineFriend(uid: String) = launchAction { repo.declineFriend(uid) }
+    fun cancelRequest(uid: String) = launchAction { repo.cancelRequest(uid) }
+    fun removeFriend(uid: String) = launchAction { repo.removeFriend(uid) }
 
     // Лента
     fun createPost(
         text: String,
         onDone: (Boolean) -> Unit = {}
-    ): Job = run(
+    ): Job = launchAction(
         block = {
             repo.createPost(text)
             _events.tryEmit("Пост опубликован")
@@ -144,9 +144,9 @@ class SocialViewModel(
         onResult = onDone
     )
 
-    fun deletePost(id: String) = run { repo.deletePost(id) }
-    fun toggleLike(id: String) = run { repo.toggleLike(id) }
-    fun addComment(postId: String, text: String) = run { repo.addComment(postId, text) }
+    fun deletePost(id: String) = launchAction { repo.deletePost(id) }
+    fun toggleLike(id: String) = launchAction { repo.toggleLike(id) }
+    fun addComment(postId: String, text: String) = launchAction { repo.addComment(postId, text) }
     fun deleteComment(postId: String, comment: Comment) =
-        run { repo.deleteComment(postId, comment.id) }
+        launchAction { repo.deleteComment(postId, comment.id) }
 }
