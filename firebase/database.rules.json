@@ -11,7 +11,7 @@
       ".read": "auth != null",
       ".indexOn": ["createdAt"],
       "$postId": {
-        ".write": "auth != null && (!data.exists() || data.child('authorId').val() === auth.uid)",
+        ".write": "auth != null && (!data.exists() ? newData.child('authorId').val() === auth.uid : (data.child('authorId').val() === auth.uid || (newData.hasChildren(['authorId', 'authorName', 'createdAt']) && data.child('authorId').val() === newData.child('authorId').val())))",
         ".validate": "!data.exists() || newData.hasChildren(['authorId', 'authorName', 'createdAt'])",
         "likes": {
           "$uid": {
