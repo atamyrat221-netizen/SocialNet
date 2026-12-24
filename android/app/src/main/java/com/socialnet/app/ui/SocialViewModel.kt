@@ -72,7 +72,7 @@ class SocialViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SocialUiState())
 
     /** Запускает операцию и показывает понятную ошибку, если что-то пошло не так. */
-    fun launchAction(block: suspend () -> Unit, onResult: (Boolean) -> Unit = {}): Job = viewModelScope.launch {
+    fun launchAction(onResult: (Boolean) -> Unit = {}, block: suspend () -> Unit): Job = viewModelScope.launch {
         _busy.value = true
         val ok = try {
             block()
