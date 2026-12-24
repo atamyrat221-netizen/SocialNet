@@ -16,8 +16,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -45,6 +48,11 @@ class SocialViewModel(
     init {
         viewModelScope.launch {
             repo.errors.collect { _events.emit(it) }
+        }
+        viewModelScope.launch {
+            repo.authUser.filterNotNull().map { it.uid }.distinctUntilChanged().collect {
+                launchAction { repo.ensureProfile() }
+            }
         }
     }
 
@@ -138,6 +146,7 @@ class SocialViewModel(
         onDone: (Boolean) -> Unit = {}
     ): Job = launchAction(
         block = {
+            repo.ensureProfile()
             repo.createPost(text)
             _events.tryEmit("Пост опубликован")
         },
