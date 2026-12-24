@@ -179,6 +179,27 @@ class FirebaseRepository {
         return db.child("users").child(uid).get().await().let(::userFrom)
     }
 
+    /** Если запись профиля в базе пропала — создаём её заново при входе. */
+    suspend fun ensureProfile() {
+        val user = auth.currentUser ?: return
+        val ref = db.child("users").child(user.uid)
+        if (ref.get().await().exists()) return
+        val name = user.displayName?.takeIf { it.isNotBlank() }
+            ?: user.email?.substringBefore('@')?.takeIf { it.isNotBlank() }
+            ?: "Пользователь"
+        ref.updateChildren(
+            mapOf(
+                "uid" to user.uid,
+                "name" to name,
+                "email" to user.email.orEmpty(),
+                "searchName" to name.lowercase(),
+                "bio" to "",
+                "avatarUrl" to "",
+                "createdAt" to System.currentTimeMillis()
+            )
+        ).await()
+    }
+
     suspend fun updateProfile(name: String, bio: String) {
         val uid = auth.currentUser?.uid ?: error("Не выполнен вход")
         val cleanName = name.trim().ifBlank { "Пользователь" }
